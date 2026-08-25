@@ -1,0 +1,210 @@
+openspec: '1.0'
+story:
+  id: US-004
+  title: Admin Management of User Accounts
+  description: This story allows site administrators to perform account management
+    actions such as viewing user statuses and assisting in account recovery.
+  feature:
+    id: F-01
+    title: User Registration & Login
+  epic:
+    id: EP-001
+    title: Secure User Registration
+  status: draft
+functional_requirement:
+  description: '## S-001
+
+
+    ### Purpose
+
+    This specification defines the functionalities for site administrators to manage
+    user accounts, including viewing user statuses and initiating password resets.
+
+
+    ### Scope
+
+    The scope of this specification is limited to admin account management functionalities
+    within the E-commerce Platform Service, specifically focusing on user account
+    status viewing and password reset initiation.
+
+
+    ### Non-Goals
+
+    1. User account creation
+
+    2. User self-service password resets
+
+    3. General user account management by non-admin users
+
+    4. Product management functionalities
+
+    5. Viewing or editing user financial details
+
+    6. Inventory management
+
+    7. Order processing
+
+    8. Payment processing
+
+    9. User authentication
+
+    10. Profile customization by users
+
+
+    ### Key Entities
+
+    - **AdminAccount**: AdminIdentifier (String), PermissionsLevel (String)
+
+    - **UserAccount**: UserIdentifier (String), Status (Enum: Active, Inactive, Suspended),
+    Email (String)
+
+    - **PasswordResetRequest**: RequestIdentifier (String), UserIdentifier (String),
+    AdminInitiator (AdminAccount), RequestDate (DateTime)
+
+
+    ### Functional Requirements
+
+    - FR-001: E-commerce Platform Service MUST allow admin accounts to view a list
+    of user accounts.
+
+    - FR-002: E-commerce Platform Service MUST display associated statuses of user
+    accounts for admin view.
+
+    - FR-003: E-commerce Platform Service MUST enable admins to initiate password
+    reset requests on behalf of users.
+
+    - FR-004: E-commerce Platform Service MUST validate admin permissions before displaying
+    user status information.
+
+    - FR-005: E-commerce Platform Service MUST NOT allow unauthorized password reset
+    initiation.
+
+    - FR-006: E-commerce Platform Service SHOULD log all admin activities related
+    to account management for audit purposes.
+
+
+    ### Assumptions
+
+    - A-001: Admins are authenticated through a preceding process [FR-001, FR-003].
+
+    - A-002: User accounts have identifiable statuses [FR-002].
+
+    - A-003: Admins have necessary permissions for account management [FR-004, FR-005].
+
+
+    ### Success Criteria
+
+    - SC-001: 95% of admin page loads display user account data correctly (P1).
+
+    - SC-002: 100% of unauthorized password reset attempts are denied (P2).
+
+    - SC-003: 90% of password reset requests are processed successfully (P1).
+
+
+    ### Priority Levels
+
+    - P1: FR-001, FR-003
+
+    - P2: FR-002, FR-004, FR-005
+
+    - P3: FR-006
+
+
+    ### Edge Cases
+
+    - EC-001: Given an admin without the necessary permissions, when attempting to
+    view user statuses, then access is denied.
+
+    - EC-002: Given a user with a suspended status, when an admin initiates a password
+    reset, then the system logs the action and allows the reset.
+
+    - EC-003: Given a partially loaded user, when an admin views the user list, then
+    only complete records are displayed, ignoring corrupt data.
+
+
+    ### Independent Testability
+
+    - Preconditions: A test admin account exists, at least one user account with status.
+
+    - User Action: Admin attempts to view user statuses and initiate a password reset.
+
+    - Observable Outcome: The admin successfully views statuses, initiates a relevant
+    password reset, and receives error messages for unauthorized actions.
+
+
+    ### Separation of Concerns
+
+    This specification does not delve into technical implementation, focusing instead
+    on admin capabilities for account status viewing and password resets strictly
+    as outlined by business requirements. Integration with authentication and external
+    email services will focus on logical coordination, without implementation specifics.'
+  acceptance_criteria:
+  - given_when_then: Given a site admin, when accessing the admin panel, then they
+      can view the user accounts and associated statuses.
+  - given_when_then: When a user requires assistance, then the admin can initiate
+      a password reset on behalf of the user.
+  epic_acceptance_criteria:
+  - given_when_then: Given a new user, when they register, then their account should
+      be verified via email link.
+  - given_when_then: Given a registered user, when they log in, then their session
+      should be encrypted.
+  - given_when_then: Given a user who requests a password reset, when the process
+      is completed, then a secure token is used for resetting the password.
+technical_design:
+  description: "## S-001\n\n### Contracts & Interfaces\n\n1. **API Contracts**:\n\
+    \   - **GET /api/v1/admin/users**: \n     - Description: Retrieve a list of user\
+    \ accounts with their statuses.\n     - Response: List of `UserAccount` objects.\n\
+    \   - **POST /api/v1/admin/users/{userId}/password-reset**:\n     - Description:\
+    \ Initiate a password reset for a user.\n     - Request: `userId` as path parameter,\
+    \ payload includes `AdminAccount` identifier.\n     - Response: `PasswordResetRequest`\
+    \ object.\n\n2. **Data Model Changes**:\n   - **UserAccount Table**:\n     - Columns:\
+    \ UserIdentifier, Status, Email.\n     - Index on `Status` for optimized query\
+    \ performance.\n   - **PasswordResetRequest Table**:\n     - Columns: RequestIdentifier,\
+    \ UserIdentifier, AdminInitiator, RequestDate.\n     - Index on `AdminInitiator`.\n\
+    \   - No changes to AdminAccount Table assumed. [NEEDS CLARIFICATION: Confirm\
+    \ existing columns].\n\n### Test Strategy\n\n1. **Test Cases**:\n   - **Test FR-001\
+    \ & FR-002**:\n     - Validate response structure of `/api/v1/admin/users`.\n\
+    \     - Ensure the list includes all user statuses accurately.\n   - **Test FR-003**:\n\
+    \     - Validate successful invocation of password reset using `/api/v1/admin/users/{userId}/password-reset`.\n\
+    \     - Test that `PasswordResetRequest` is correctly persisted.\n   - **Test\
+    \ FR-004**:\n     - Verify permission checks prevent unauthorized actions.\n \
+    \  - **Test FR-005**:\n     - Confirm that unauthorized requests to `/password-reset`\
+    \ are denied with a proper error code.\n   - **Test FR-006**:\n     - Check audit\
+    \ logs for all admin actions via logging.\n\n### Implementation Approach\n\n1.\
+    \ **Core Implementation Logic**:\n   - **UserService**: Refactor existing methods\
+    \ or add `getAllUsers()` and `initiatePasswordReset()`:\n     - `List<UserAccount>\
+    \ getAllUsers(AdminAccount admin)`: Validates admin permissions and retrieves\
+    \ all user accounts.\n     - `PasswordResetRequest initiatePasswordReset(UserAccount\
+    \ user, AdminAccount admin)`: Validates permissions, logs action, and creates\
+    \ a reset request.\n   - **LoggingService**: New class to centralize audit logging.\n\
+    \     - `void logAdminAction(String actionDescription, AdminAccount admin)`: Logs\
+    \ actions.\n\n2. **Inter-service Calls & Async Patterns**:\n   - Synchronous calls\
+    \ within `UserService` to handle account retrieval and password reset initiation.\n\
+    \   - Async background task may be added for sending out password reset emails\
+    \ after `PasswordResetRequest` creation (future enhancement).\n   \n3. **Architectural\
+    \ Decision Records**:\n   - **ADR-001: Use Indexing for UserAccount.Status**\n\
+    \     - Context: Frequent queries on user status expected.\n     - Decision: Add\
+    \ an index on `Status` column.\n     - Rationale: Improves query performance for\
+    \ admin status views.\n     - Alternative: No index, rejected for performance\
+    \ concerns.\n   - **ADR-002: Standard Logging Service**\n     - Context: Need\
+    \ for centralized logging.\n     - Decision: Implement `LoggingService`.\n   \
+    \  - Rationale: Ensures consistent audit logging.\n     - Alternative: In-line\
+    \ logging, rejected for poor maintainability.\n\n### Simplicity Gate Assessment\n\
+    \n- **Assessment**: `appropriate`\n  - System design maps each FR to technical\
+    \ elements. No over-engineering or under-specification was identified; all API\
+    \ contracts correspond directly to functional requirements.\n\n### Affected Services\
+    \ and API Changes\n\n- **Affected Service**: Only E-commerce Platform Service.\n\
+    - **API Changes**:\n  - Added end points for viewing users and initiating password\
+    \ resets.\n  - Role-based authorization incorporated into endpoints."
+  affected_services:
+  - id: S-001
+  api_changes:
+  - service: S-001
+    endpoint: /api/v1/admin/users
+    method: GET
+    change_type: new
+  - service: S-001
+    endpoint: /api/v1/admin/users/{userId}/reset-password
+    method: POST
+    change_type: new
+gaps: []
