@@ -1,0 +1,127 @@
+openspec: '1.0'
+story:
+  id: US-003
+  title: Secure Password Reset via Token
+  description: Allow users to reset their password securely by sending a token to
+    their registered email.
+  feature:
+    id: F-01
+    title: User Registration & Login
+  epic:
+    id: EP-001
+    title: Secure User Registration
+  status: draft
+functional_requirement:
+  description: "## S-001\n\n### Purpose\nTo define the functional requirements for\
+    \ implementing a secure password reset feature via token in the E-commerce Platform\
+    \ Service, enhancing user account security.\n\n### Scope\nThe specification covers\
+    \ secure password reset capabilities within the E-commerce Platform Service, specifically\
+    \ involving the sending of password reset tokens via email and setting new passwords\
+    \ using these tokens.\n\n### Non-Goals\n1. System performance optimization.\n\
+    2. User interface design for the password reset feature.\n3. Implementation of\
+    \ email delivery infrastructure.\n4. Management of user profile information beyond\
+    \ password reset.\n5. General user authentication functionalities unrelated to\
+    \ password reset.\n6. Integration with external identity providers.\n7. Logging\
+    \ and auditing of password reset actions.\n8. User notification mechanisms beyond\
+    \ email.\n9. Support for password recovery through other communication channels\
+    \ (e.g., SMS).\n10. Handling of email bounces or delivery failures.\n\n### Key\
+    \ Entities\n- **User**\n  - email: string\n  - password: string\n- **PasswordResetToken**\n\
+    \  - token: string\n  - expiration_time: datetime\n  - user_email: string\n- **Email**\n\
+    \  - recipient: string\n  - content: string\n  - sent_time: datetime\n\n### Functional\
+    \ Requirements\n- FR-001: The system MUST send a password reset token to the user's\
+    \ registered email when a password reset is requested.\n- FR-002: The system SHALL\
+    \ generate a unique, secure token for each password reset request.\n- FR-003:\
+    \ The system MUST validate the provided email against registered user accounts\
+    \ before sending a token.\n- FR-004: The system MUST allow users to set a new\
+    \ password given a valid token.\n- FR-005: The system SHALL invalidate the token\
+    \ after a successful password reset.\n- FR-006: The system MUST NOT allow password\
+    \ reset if the token is expired.\n- FR-007: The system SHALL handle invalid token\
+    \ errors by rejecting the password reset attempt.\n\n### Assumptions Propagation\n\
+    - A-001: Users are registered with a valid email (Assumed: All users have verified\
+    \ emails).\n- A-002: Users have access to their registered email accounts. (FR-001)\n\
+    \n### Success Criteria\n- SC-001: Password reset tokens sent via email equals\
+    \ 100% for valid requests.\n- SC-002: Invalid token attempts are less than 5%\
+    \ of password reset attempts.\n- SC-003: Successful password reset rate is at\
+    \ least 95% for valid tokens.\n\n### Priority Levels\n- P1: FR-001, FR-004\n-\
+    \ P2: FR-002, FR-003, FR-005, FR-006, FR-007\n\n### Edge Cases\n- EC-001: Given\
+    \ a non-existent email, When a password reset request is made, Then the system\
+    \ SHALL NOT send a token.\n- EC-002: Given an expired token, When a password reset\
+    \ is attempted, Then the system SHALL reject the reset.\n- EC-003: Given an already\
+    \ used token, When a password reset is attempted, Then the system SHALL reject\
+    \ the reset.\n\n### Independent Testability\n\n**Preconditions:**\n1. A user account\
+    \ with a registered, verified email.\n2. The system has an active email sending\
+    \ capability.\n\n**User Action:**\nRequest a password reset using the registered\
+    \ email.\n\n**Observable Outcome:**\nA password reset token email is received,\
+    \ and the user successfully resets the password using the token."
+  acceptance_criteria:
+  - given_when_then: Given a user requests a password reset, When a valid email is
+      provided, Then a secure token is sent to the email.
+  - given_when_then: Given a user follows the token link, When the token is valid,
+      Then the user can set a new password.
+  epic_acceptance_criteria:
+  - given_when_then: Given a new user, when they register, then their account should
+      be verified via email link.
+  - given_when_then: Given a registered user, when they log in, then their session
+      should be encrypted.
+  - given_when_then: Given a user who requests a password reset, when the process
+      is completed, then a secure token is used for resetting the password.
+technical_design:
+  description: "## S-001\n\n### Contracts & Interfaces\n\n**API Endpoint Additions**\n\
+    \n1. **POST /api/v1/password-reset-request**\n\n    - **Request:**\n      - `Content-Type`:\
+    \ application/json\n      - Body:\n        ```json\n        {\n          \"email\"\
+    : \"string\"\n        }\n        ```\n    - **Response:**\n      - `200 OK`: Successful\
+    \ request, token sent if email exists.\n      - `400 Bad Request`: Malformed request.\n\
+    \      - `404 Not Found`: Email not registered.\n\n2. **POST /api/v1/password-reset**\n\
+    \n    - **Request:**\n      - `Content-Type`: application/json\n      - Body:\n\
+    \        ```json\n        {\n          \"token\": \"string\",\n          \"new_password\"\
+    : \"string\"\n        }\n        ```\n    - **Response:**\n      - `200 OK`: Password\
+    \ successfully reset.\n      - `400 Bad Request`: Malformed request.\n      -\
+    \ `404 Not Found`: Invalid or expired token.\n\n**Data Model Changes**\n\n- **User\
+    \ Table**: No changes.\n  \n- **PasswordResetToken Table**:\n  - `token VARCHAR(255)`\n\
+    \  - `expiration_time TIMESTAMP`\n  - `user_email VARCHAR(255) REFERENCES User(email)`\n\
+    \  - Index on `token` for quick retrieval.\n\n### Test Strategy\n\n**Test Framework**:\
+    \ The Spring Boot project will utilize JUnit for unit tests and Mockito for mocking\
+    \ dependencies.\n\n1. **Token Generation and Email Sending Tests**:\n   - Verify\
+    \ `POST /api/v1/password-reset-request` validates email and sends a token.\n \
+    \  - Mock Email Service to confirm email is sent for valid user.\n\n2. **Password\
+    \ Reset Validation Tests**:\n   - Validate `token` and `new_password` fields in\
+    \ `POST /api/v1/password-reset`.\n   - Confirm rejection for expired or used tokens.\n\
+    \n3. **Edge Case Handling Tests**:\n   - Ensure system doesn't send a token for\
+    \ non-existent emails.\n   - Test expired token rejection.\n\n### Implementation\
+    \ Approach\n\n**Core Implementation Logic**\n\n1. **UserAuthController Changes**:\n\
+    \   - Add methods `requestPasswordReset` and `resetPassword`.\n\n2. **Token Generation**:\n\
+    \   - Implement in `AuthService`.\n   - SecureRandom to generate tokens.\n   -\
+    \ Store token and expiration in `PasswordResetToken` table.\n\n3. **Token Validation**:\n\
+    \   - Validate token authenticity and expiration.\n   - Successful validation\
+    \ leads to password hash update for users.\n\n4. **Email Service Integration**:\n\
+    \   - Inject `EmailService` using Spring's Dependency Injection for sending emails.\n\
+    \n5. **Security Considerations**:\n   - Use BCrypt for password hashing in password\
+    \ reset implementation.\n\n### Architectural Decision Records (ADRs)\n\n**ADR-001:\
+    \ Use of PasswordResetToken Table**\n\n- **Context**: Managing password reset\
+    \ token persistence and expiry.\n- **Decision**: Introducing `PasswordResetToken`\
+    \ table to store and handle token data.\n- **Rationale**: Improves lookup efficiency\
+    \ and expiry management.\n- **Alternative**: Store tokens in-memory, rejected\
+    \ due to lack of persistence.\n\n**ADR-002: Using SecureRandom for Token Generation**\n\
+    \n- **Context**: Requirement for unique and secure token generation.\n- **Decision**:\
+    \ Use `SecureRandom` for generating password reset tokens.\n- **Rationale**: Ensures\
+    \ unpredictability and security of tokens.\n- **Alternative**: Simple Random,\
+    \ rejected due to less security.\n\n### Simplicity Gate Assessment\n\n- **Status**:\
+    \ `appropriate`\n  - Each API addition and data model change corresponds directly\
+    \ to a functional requirement (FR-001 to FR-007).\n  - No unnecessary technical\
+    \ elements have been introduced.\n\n### Affected Services and API Changes\n\n\
+    - **Service**: E-commerce Platform Service\n- **Affected Services**: None external;\
+    \ all changes contained within existing service scope.\n- **API Changes**: Introduction\
+    \ of `POST /api/v1/password-reset-request` and `POST /api/v1/password-reset` endpoints\
+    \ to support secure password reset feature."
+  affected_services:
+  - id: S-001
+  api_changes:
+  - service: S-001
+    endpoint: /api/v1/reset-password-request
+    method: POST
+    change_type: new
+  - service: S-001
+    endpoint: /api/v1/reset-password
+    method: POST
+    change_type: new
+gaps: []
